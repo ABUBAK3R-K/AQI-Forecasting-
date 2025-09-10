@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Air Quality Forecasting System{% endblock %}
+
+{% block content %}
+<!-- Welcome Section -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card bg-primary text-white">
+            <div class="card-body">
+                <h2><i class="fas fa-tachometer-alt"></i> Welcome back, {{ current_user.name }}!</h2>
+                <p class="mb-0">Here's your personalized air quality dashboard</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- AQI Forecast Cards -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h5><i class="fas fa-clock"></i> 24-Hour Forecast</h5>
+            </div>
+            <div class="card-body text-center">
+                <div id="aqi-24h" class="display-4 text-info">--</div>
+                <p class="text-muted">Air Quality Index</p>
+                <div id="recommendation-24h" class="alert alert-info">
+                    <i class="fas fa-spinner fa-spin"></i> Loading recommendation...
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-warning text-white">
+                <h5><i class="fas fa-calendar-day"></i> 48-Hour Forecast</h5>
+            </div>
+            <div class="card-body text-center">
+                <div id="aqi-48h" class="display-4 text-warning">--</div>
+                <p class="text-muted">Air Quality Index</p>
+                <div id="recommendation-48h" class="alert alert-warning">
+                    <i class="fas fa-spinner fa-spin"></i> Loading recommendation...
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- User Profile Summary -->
+<div class="row mb-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-user"></i> Your Profile</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Name:</strong> {{ current_user.name }}</p>
+                        <p><strong>Email:</strong> {{ current_user.email }}</p>
+                        <p><strong>Phone:</strong> {{ current_user.phone or 'Not provided' }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Age:</strong> {{ current_user.age or 'Not specified' }}</p>
+                        <p><strong>Health Condition:</strong> {{ current_user.health_condition or 'None' }}</p>
+                        <p><strong>Language:</strong> {{ current_user.language.upper() }}</p>
+                    </div>
+                </div>
+                <a href="{{ url_for('auth.profile') }}" class="btn btn-outline-primary">
+                    <i class="fas fa-edit"></i> Update Profile
+                </a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-bell"></i> Alert Status</h5>
+            </div>
+            <div class="card-body text-center">
+                <div class="mb-3">
+                    <i class="fas fa-shield-alt fa-3x text-success"></i>
+                </div>
+                <h6>Alerts Active</h6>
+                <p class="text-muted small">
+                    You'll receive notifications when AQI exceeds safe levels for your health profile.
+                </p>
+                <button class="btn btn-sm btn-outline-success" onclick="testAlert()">
+                    <i class="fas fa-paper-plane"></i> Test Alert
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Alerts -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-history"></i> Recent Alerts</h5>
+            </div>
+            <div class="card-body">
+                {% if current_user.alerts %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>AQI Level</th>
+                                    <th>Message</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for alert in current_user.alerts[-5:] %}
+                                <tr>
+                                    <td>{{ alert.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
+                                    <td>
+                                        <span class="badge bg-{{ 'danger' if alert.aqi_level >= 200 else 'warning' if alert.aqi_level >= 100 else 'success' }}">
+                                            {{ "%.0f"|format(alert.aqi_level) }}
+                                        </span>
+                                    </td>
+                                    <td>{{ alert.message[:100] }}{% if alert.message|length > 100 %}...{% endif %}</td>
+                                    <td>
+                                        <span class="badge bg-{{ 'success' if alert.status == 'sent' else 'danger' if alert.status == 'failed' else 'secondary' }}">
+                                            {{ alert.status.title() }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center text-muted">
+                        <i class="fas fa-inbox fa-3x mb-3"></i>
+                        <p>No alerts received yet. You'll see notifications here when air quality conditions change.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadDashboardData();
+});
+
+function loadDashboardData() {
+    fetch('/predict')
+        .then(response => response.json())
+        .then(data => {
+            updateAQIDisplay(data);
+            generateRecommendations(data);
+        })
+        .catch(error => {
+            console.error('Error loading dashboard data:', error);
+            showError('Unable to load air quality data');
+        });
+}
+
+function updateAQIDisplay(data) {
+    const aqi24 = Math.round(data.aqi_24h);
+    const aqi48 = Math.round(data.aqi_48h);
+    
+    document.getElementById('aqi-24h').textContent = aqi24;
+    document.getElementById('aqi-48h').textContent = aqi48;
+    
+    // Update colors based on AQI levels
+    const color24 = getAQIColor(aqi24);
+    const color48 = getAQIColor(aqi48);
+    
+    document.getElementById('aqi-24h').className = `display-4 ${color24}`;
+    document.getElementById('aqi-48h').className = `display-4 ${color48}`;
+}
+
+function generateRecommendations(data) {
+    const aqi24 = data.aqi_24h;
+    const aqi48 = data.aqi_48h;
+    
+    const rec24 = generateRecommendation(aqi24);
+    const rec48 = generateRecommendation(aqi48);
+    
+    document.getElementById('recommendation-24h').innerHTML = rec24;
+    document.getElementById('recommendation-48h').innerHTML = rec48;
+}
+
+function generateRecommendation(aqi) {
+    let recommendation = '';
+    let alertClass = 'alert-info';
+    
+    if (aqi >= 300) {
+        recommendation = '<i class="fas fa-exclamation-triangle"></i> <strong>Hazardous:</strong> Avoid all outdoor activity. Stay indoors with air purifiers.';
+        alertClass = 'alert-danger';
+    } else if (aqi >= 200) {
+        recommendation = '<i class="fas fa-exclamation-triangle"></i> <strong>Very Unhealthy:</strong> Stay indoors and use air purifiers if possible.';
+        alertClass = 'alert-danger';
+    } else if (aqi >= 150) {
+        recommendation = '<i class="fas fa-exclamation-circle"></i> <strong>Unhealthy:</strong> Reduce outdoor activities, especially for sensitive groups.';
+        alertClass = 'alert-warning';
+    } else if (aqi >= 100) {
+        recommendation = '<i class="fas fa-info-circle"></i> <strong>Moderate:</strong> Unhealthy for sensitive groups. Limit outdoor exposure.';
+        alertClass = 'alert-warning';
+    } else {
+        recommendation = '<i class="fas fa-check-circle"></i> <strong>Good:</strong> Air quality is acceptable for most people.';
+        alertClass = 'alert-success';
+    }
+    
+    return `<div class="alert ${alertClass} mb-0">${recommendation}</div>`;
+}
+
+function getAQIColor(aqi) {
+    if (aqi >= 200) return 'text-danger';
+    if (aqi >= 100) return 'text-warning';
+    return 'text-success';
+}
+
+function testAlert() {
+    if (confirm('This will send a test alert to your registered phone number. Continue?')) {
+        fetch('/alerts', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.alert_triggered) {
+                alert('Test alert sent successfully!');
+            } else {
+                alert('No alert was triggered as current AQI levels are within safe limits.');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error sending test alert. Please try again.');
+        });
+    }
+}
+
+function showError(message) {
+    document.getElementById('recommendation-24h').innerHTML = 
+        `<div class="alert alert-danger">${message}</div>`;
+    document.getElementById('recommendation-48h').innerHTML = 
+        `<div class="alert alert-danger">${message}</div>`;
+}
+</script>
+{% endblock %}

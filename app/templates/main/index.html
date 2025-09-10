@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}Air Quality Forecasting System{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<div class="jumbotron bg-primary text-white rounded p-5 mb-5">
+    <div class="container text-center">
+        <h1 class="display-4">
+            <i class="fas fa-wind"></i> Air Quality Forecasting System
+        </h1>
+        <p class="lead">
+            Get intelligent air quality predictions and personalized health recommendations
+        </p>
+        {% if not current_user.is_authenticated %}
+            <a href="{{ url_for('auth.register') }}" class="btn btn-light btn-lg me-3">
+                <i class="fas fa-user-plus"></i> Get Started
+            </a>
+            <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light btn-lg">
+                <i class="fas fa-sign-in-alt"></i> Login
+            </a>
+        {% else %}
+            <a href="{{ url_for('main.dashboard') }}" class="btn btn-light btn-lg">
+                <i class="fas fa-tachometer-alt"></i> Go to Dashboard
+            </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Features Section -->
+<div class="row mb-5">
+    <div class="col-md-4">
+        <div class="card h-100 text-center">
+            <div class="card-body">
+                <i class="fas fa-chart-line fa-3x text-primary mb-3"></i>
+                <h5 class="card-title">24-48 Hour Forecasts</h5>
+                <p class="card-text">
+                    Get accurate air quality predictions for the next 24 and 48 hours using advanced machine learning models.
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 text-center">
+            <div class="card-body">
+                <i class="fas fa-heartbeat fa-3x text-success mb-3"></i>
+                <h5 class="card-title">Personalized Recommendations</h5>
+                <p class="card-text">
+                    Receive health recommendations tailored to your age, health conditions, and personal preferences.
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 text-center">
+            <div class="card-body">
+                <i class="fas fa-bell fa-3x text-warning mb-3"></i>
+                <h5 class="card-title">Smart Alerts</h5>
+                <p class="card-text">
+                    Get instant WhatsApp notifications when air quality exceeds safe thresholds for your health profile.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Current AQI Section -->
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-eye"></i> Current Air Quality</h5>
+            </div>
+            <div class="card-body">
+                <div id="current-aqi" class="text-center">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-clock"></i> Quick Forecast</h5>
+            </div>
+            <div class="card-body">
+                <div id="forecast-data" class="text-center">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Load current AQI and forecast data
+document.addEventListener('DOMContentLoaded', function() {
+    loadAQIData();
+});
+
+function loadAQIData() {
+    fetch('/predict')
+        .then(response => response.json())
+        .then(data => {
+            displayCurrentAQI(data);
+            displayForecast(data);
+        })
+        .catch(error => {
+            console.error('Error loading AQI data:', error);
+            document.getElementById('current-aqi').innerHTML = 
+                '<p class="text-danger">Unable to load air quality data</p>';
+            document.getElementById('forecast-data').innerHTML = 
+                '<p class="text-danger">Unable to load forecast data</p>';
+        });
+}
+
+function displayCurrentAQI(data) {
+    const aqi24 = Math.round(data.aqi_24h);
+    const aqiClass = getAQIClass(aqi24);
+    const aqiLabel = getAQILabel(aqi24);
+    
+    document.getElementById('current-aqi').innerHTML = `
+        <div class="display-4 ${aqiClass}">${aqi24}</div>
+        <h5 class="${aqiClass}">${aqiLabel}</h5>
+        <p class="text-muted">24-hour forecast</p>
+    `;
+}
+
+function displayForecast(data) {
+    const aqi24 = Math.round(data.aqi_24h);
+    const aqi48 = Math.round(data.aqi_48h);
+    
+    document.getElementById('forecast-data').innerHTML = `
+        <div class="row">
+            <div class="col-6">
+                <div class="text-center">
+                    <div class="h4 ${getAQIClass(aqi24)}">${aqi24}</div>
+                    <small class="text-muted">24h</small>
+                </div>
+            </div>
+            <div class="col-6">
+                <div class="text-center">
+                    <div class="h4 ${getAQIClass(aqi48)}">${aqi48}</div>
+                    <small class="text-muted">48h</small>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function getAQIClass(aqi) {
+    if (aqi >= 300) return 'text-danger';
+    if (aqi >= 200) return 'text-danger';
+    if (aqi >= 150) return 'text-warning';
+    if (aqi >= 100) return 'text-warning';
+    return 'text-success';
+}
+
+function getAQILabel(aqi) {
+    if (aqi >= 300) return 'Hazardous';
+    if (aqi >= 200) return 'Very Unhealthy';
+    if (aqi >= 150) return 'Unhealthy';
+    if (aqi >= 100) return 'Unhealthy for Sensitive Groups';
+    return 'Good';
+}
+</script>
+{% endblock %}

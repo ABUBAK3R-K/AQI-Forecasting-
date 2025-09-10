@@ -1,0 +1,340 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Panel - Air Quality Forecasting System{% endblock %}
+
+{% block content %}
+<!-- Admin Header -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card bg-danger text-white">
+            <div class="card-body">
+                <h2><i class="fas fa-cog"></i> Admin Panel</h2>
+                <p class="mb-0">Manage subscribers and system alerts</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-users fa-3x text-primary mb-3"></i>
+                <h5>Total Subscribers</h5>
+                <h3 class="text-primary" id="total-users">--</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-bell fa-3x text-warning mb-3"></i>
+                <h5>Alerts Sent Today</h5>
+                <h3 class="text-warning" id="alerts-today">--</h3>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <i class="fas fa-chart-line fa-3x text-success mb-3"></i>
+                <h5>Current AQI</h5>
+                <h3 class="text-success" id="current-aqi">--</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Action Buttons -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-tools"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3">
+                        <button class="btn btn-primary w-100 mb-2" onclick="triggerAlert()">
+                            <i class="fas fa-broadcast-tower"></i> Trigger Alert
+                        </button>
+                    </div>
+                    <div class="col-md-3">
+                        <button class="btn btn-success w-100 mb-2" onclick="exportUsers()">
+                            <i class="fas fa-download"></i> Export Users
+                        </button>
+                    </div>
+                    <div class="col-md-3">
+                        <button class="btn btn-info w-100 mb-2" onclick="refreshData()">
+                            <i class="fas fa-sync"></i> Refresh Data
+                        </button>
+                    </div>
+                    <div class="col-md-3">
+                        <button class="btn btn-warning w-100 mb-2" onclick="viewSystemLogs()">
+                            <i class="fas fa-file-alt"></i> System Logs
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Subscribers Table -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5><i class="fas fa-users"></i> All Subscribers</h5>
+                <div>
+                    <input type="text" id="search-users" class="form-control form-control-sm" placeholder="Search users...">
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover" id="users-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Phone</th>
+                                <th>Age</th>
+                                <th>Health Condition</th>
+                                <th>Language</th>
+                                <th>Role</th>
+                                <th>Joined</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="users-table-body">
+                            <tr>
+                                <td colspan="10" class="text-center">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Alerts -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-history"></i> Recent System Alerts</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover" id="alerts-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>User</th>
+                                <th>AQI Level</th>
+                                <th>Message</th>
+                                <th>Status</th>
+                                <th>Provider</th>
+                                <th>Timestamp</th>
+                            </tr>
+                        </thead>
+                        <tbody id="alerts-table-body">
+                            <tr>
+                                <td colspan="7" class="text-center">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadAdminData();
+    setupSearch();
+});
+
+function loadAdminData() {
+    Promise.all([
+        fetch('/api/admin/users').then(r => r.json()),
+        fetch('/api/admin/alerts').then(r => r.json()),
+        fetch('/predict').then(r => r.json())
+    ])
+    .then(([usersData, alertsData, aqiData]) => {
+        updateStats(usersData, alertsData, aqiData);
+        populateUsersTable(usersData.users);
+        populateAlertsTable(alertsData.alerts);
+    })
+    .catch(error => {
+        console.error('Error loading admin data:', error);
+        showError('Unable to load admin data');
+    });
+}
+
+function updateStats(usersData, alertsData, aqiData) {
+    document.getElementById('total-users').textContent = usersData.total_users;
+    document.getElementById('alerts-today').textContent = alertsData.alerts_today;
+    document.getElementById('current-aqi').textContent = Math.round(aqiData.aqi_24h);
+}
+
+function populateUsersTable(users) {
+    const tbody = document.getElementById('users-table-body');
+    tbody.innerHTML = '';
+    
+    users.forEach(user => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${user.id}</td>
+            <td>${user.name}</td>
+            <td>${user.email}</td>
+            <td>${user.phone || 'N/A'}</td>
+            <td>${user.age || 'N/A'}</td>
+            <td>${user.health_condition || 'None'}</td>
+            <td>${user.language.toUpperCase()}</td>
+            <td><span class="badge bg-${user.role === 'admin' ? 'danger' : 'primary'}">${user.role}</span></td>
+            <td>${new Date(user.created_at).toLocaleDateString()}</td>
+            <td>
+                <button class="btn btn-sm btn-outline-primary" onclick="viewUser(${user.id})">
+                    <i class="fas fa-eye"></i>
+                </button>
+                <button class="btn btn-sm btn-outline-danger" onclick="deleteUser(${user.id})">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </td>
+        `;
+        tbody.appendChild(row);
+    });
+}
+
+function populateAlertsTable(alerts) {
+    const tbody = document.getElementById('alerts-table-body');
+    tbody.innerHTML = '';
+    
+    alerts.forEach(alert => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${alert.id}</td>
+            <td>${alert.user_name}</td>
+            <td><span class="badge bg-${alert.aqi_level >= 200 ? 'danger' : 'warning'}">${Math.round(alert.aqi_level)}</span></td>
+            <td>${alert.message.substring(0, 50)}...</td>
+            <td><span class="badge bg-${alert.status === 'sent' ? 'success' : 'danger'}">${alert.status}</span></td>
+            <td>${alert.notification_provider || 'N/A'}</td>
+            <td>${new Date(alert.timestamp).toLocaleString()}</td>
+        `;
+        tbody.appendChild(row);
+    });
+}
+
+function setupSearch() {
+    const searchInput = document.getElementById('search-users');
+    searchInput.addEventListener('input', function() {
+        const searchTerm = this.value.toLowerCase();
+        const rows = document.querySelectorAll('#users-table tbody tr');
+        
+        rows.forEach(row => {
+            const text = row.textContent.toLowerCase();
+            row.style.display = text.includes(searchTerm) ? '' : 'none';
+        });
+    });
+}
+
+function triggerAlert() {
+    if (confirm('This will trigger an alert to all subscribers if AQI exceeds threshold. Continue?')) {
+        fetch('/alerts', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.alert_triggered) {
+                alert(`Alert triggered! ${data.notifications.length} notifications sent.`);
+                loadAdminData(); // Refresh data
+            } else {
+                alert('No alert was triggered as AQI levels are within safe limits.');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error triggering alert. Please try again.');
+        });
+    }
+}
+
+function exportUsers() {
+    fetch('/api/admin/export-users')
+        .then(response => response.blob())
+        .then(blob => {
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `users_export_${new Date().toISOString().split('T')[0]}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error exporting users. Please try again.');
+        });
+}
+
+function refreshData() {
+    loadAdminData();
+    alert('Data refreshed!');
+}
+
+function viewSystemLogs() {
+    alert('System logs feature coming soon!');
+}
+
+function viewUser(userId) {
+    alert(`View user ${userId} details - feature coming soon!`);
+}
+
+function deleteUser(userId) {
+    if (confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
+        fetch(`/api/admin/users/${userId}`, {
+            method: 'DELETE'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('User deleted successfully!');
+                loadAdminData(); // Refresh data
+            } else {
+                alert('Error deleting user: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error deleting user. Please try again.');
+        });
+    }
+}
+
+function showError(message) {
+    document.getElementById('users-table-body').innerHTML = 
+        `<tr><td colspan="10" class="text-center text-danger">${message}</td></tr>`;
+    document.getElementById('alerts-table-body').innerHTML = 
+        `<tr><td colspan="7" class="text-center text-danger">${message}</td></tr>`;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,41 @@
+# Air Quality Forecasting System - Environment Configuration
+
+# Flask Configuration
+SECRET_KEY=your-secret-key-here-change-this-in-production
+DATABASE_URL=sqlite:///aqi.db
+
+# AQI Thresholds
+SAFE_AQI_THRESHOLD=100
+
+# Data Sources Configuration
+# OpenAQ API (Free - no API key required)
+OPENAQ_CITY=Delhi
+OPENAQ_COUNTRY=IN
+
+# OpenWeatherMap API (Free tier available)
+# Get your API key from: https://openweathermap.org/api
+OPENWEATHER_API_KEY=your-openweathermap-api-key-here
+WEATHER_CITY=Delhi
+WEATHER_COUNTRY_CODE=IN
+
+# Data Fetching Settings
+DATA_FETCH_INTERVAL_HOURS=1
+MAX_RETRIES=3
+REQUEST_TIMEOUT=30
+
+# Translation
+DEFAULT_LANGUAGE=en
+
+# WhatsApp Notifications (Optional)
+# Twilio WhatsApp
+TWILIO_ACCOUNT_SID=your-twilio-account-sid
+TWILIO_AUTH_TOKEN=your-twilio-auth-token
+TWILIO_WHATSAPP_FROM=whatsapp:+14155238886
+
+# Meta WhatsApp Cloud API (Alternative)
+META_WHATSAPP_PHONE_NUMBER_ID=your-phone-number-id
+META_WHATSAPP_ACCESS_TOKEN=your-access-token
+
+# Model Configuration
+MODELS_DIR=models
+MODEL_FILENAME=aqi_forecast_model.joblib
